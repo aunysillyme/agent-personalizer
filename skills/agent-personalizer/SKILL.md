@@ -72,7 +72,7 @@ The installer and renderer run locally with no network calls or telemetry after 
 |---|---|
 | `USER.md`, `LEARNED.md`, `AGENT_ONBOARDING.md` | Profile, approved or declined entries, and reading order, writing policy and approval steps. |
 | `.agent-personalizer.json` | Saved targets, level, answers and installed-file history. |
-| `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` | Selected AI instruction files for Claude Code, Codex/Cursor/Hermes Agent and Gemini CLI/Google Antigravity. |
+| `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` | Selected AI instruction files for Claude Code, Codex/Cursor/Hermes Agent and Gemini CLI / Gemini (via Antigravity CLI). |
 | `chatgpt-box1.txt`, `chatgpt-box2.txt` and `chatgpt-custom-instructions.md` (a preview with counts) | Selected ChatGPT profile and response instructions to paste manually. |
 | `system-prompt.md` | Selected shareable universal rules, without learned entries. |
 | `.claude/commands/personalize.md`, `.gemini/commands/personalize.toml` | Claude Code and Gemini CLI `/personalize` commands. |

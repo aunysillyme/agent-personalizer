@@ -46,7 +46,7 @@ const { execFileSync } = require('child_process');
 const SKIP_DIRS = new Set(['.git']);   // --all means every file; git mode lets .gitignore decide about node_modules
 const PRIVATE_CLASSES = [
   ['P_PATH', /\/(?:Users|home)\/(?!you\b|user\b|example\b|runner\b|name\b)[^/\s"'`),;]+/i],
-  ['P_TOKEN', /(?<![A-Za-z0-9_-])(?:(?:gh[pousr]_|github_pat_|npm_)[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[A-Za-z0-9_-]{30,})|-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/]
+  ['P_TOKEN', /(?<![A-Za-z0-9_-])(?:(?:gh[pousr]_|npm_)[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[A-Za-z0-9_-]{30,})|-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/]
 ];
 
 function die(msg) { console.error(`GATE SETUP ERROR: ${msg}`); process.exit(2); }
@@ -181,11 +181,9 @@ function redactByFold(text, terms) {
 
 const fold = text => String(text).normalize('NFC').toLowerCase();
 
-function allowedSpans(lineLower, allow) {
+function allowedSpans(lineLower, foldedAllow) {
   const spans = [];
-  for (const a of allow) {
-    const al = fold(a);
-    if (!al.length) continue;
+  for (const al of foldedAllow) {
     let i = lineLower.indexOf(al);
     while (i !== -1) { spans.push([i, i + al.length]); i = lineLower.indexOf(al, i + al.length); }
   }
@@ -203,26 +201,54 @@ function git(root, args, input) {
 
 /* Scan every reachable object and every name in every reachable tree. A git failure,
    malformed object or oversized response refuses the scan rather than dropping coverage. */
+function* batchCatFile(repo, oids) {
+  if (!oids.length) return;
+  for (const oid of oids) if (!/^[0-9a-f]{40,64}$/.test(oid)) throw Error('malformed object id');
+  const out = git(repo, ['cat-file', '--batch'], oids.join('\n') + '\n');
+  let pos = 0;
+  for (const oid of oids) {
+    const nl = out.indexOf(0x0a, pos);
+    if (nl === -1) throw Error(`short cat-file output for ${oid}`);
+    const header = out.subarray(pos, nl).toString('ascii');
+    const hm = header.match(/^([0-9a-f]+) (\w+) (\d+)$/);
+    if (!hm) throw Error(`unexpected cat-file header for ${oid}: ${header}`);
+    const size = Number(hm[3]);
+    const body = out.subarray(nl + 1, nl + 1 + size);
+    if (body.length !== size || out[nl + 1 + size] !== 0x0a) throw Error(`truncated cat-file body for ${oid}`);
+    pos = nl + 1 + size + 1;
+    yield { oid, type: hm[2], bytes: body };
+  }
+}
+
 function* historyItems(root) {
   const repo = git(root, ['rev-parse', '--show-toplevel']).toString('utf8').trim();
   const commits = git(repo, ['rev-list', '--all']).toString('ascii').trim().split('\n').filter(Boolean);
   const objects = git(repo, ['rev-list', '--objects', '--all', '--no-object-names']).toString('ascii').trim().split('\n').filter(Boolean);
-  for (const oid of commits) {
-    const bytes = git(repo, ['cat-file', 'commit', oid]);
+  const treeNamesCache = new Map();
+  for (const { oid, type, bytes } of batchCatFile(repo, commits)) {
+    if (type !== 'commit') throw Error('malformed commit');
     const boundary = bytes.indexOf(Buffer.from('\n\n'));
     if (boundary < 0) throw Error('malformed commit');
     yield { rel: '', label: `history:${oid}:message`, bytes: bytes.subarray(boundary + 2), history: true };
-    const entries = git(repo, ['ls-tree', '-r', '-z', '--full-tree', oid]);
-    for (const entry of entries.toString('utf8').split('\0').filter(Boolean)) {
-      const tab = entry.indexOf('\t');
-      if (tab < 0) throw Error('malformed tree entry');
-      yield { rel: entry.slice(tab + 1), label: `history:${oid}:filename`, bytes: Buffer.alloc(0), history: true, nameOnly: true };
+    const treeMatch = bytes.subarray(0, boundary).toString('ascii').match(/^tree ([0-9a-f]{40,64})$/m);
+    const treeKey = treeMatch ? treeMatch[1] : oid;
+    let names = treeNamesCache.get(treeKey);
+    if (!names) {
+      const entries = git(repo, ['ls-tree', '-r', '-z', '--full-tree', treeKey]);
+      names = entries.toString('utf8').split('\0').filter(Boolean).map(entry => {
+        const tab = entry.indexOf('\t');
+        if (tab < 0) throw Error('malformed tree entry');
+        return entry.slice(tab + 1);
+      });
+      treeNamesCache.set(treeKey, names);
+    }
+    for (const name of names) {
+      yield { rel: name, label: `history:${oid}:filename`, bytes: Buffer.alloc(0), history: true, nameOnly: true };
     }
   }
-  for (const oid of objects) {
-    if (!/^[0-9a-f]{40,64}$/.test(oid)) throw Error('malformed object id');
-    if (git(repo, ['cat-file', '-t', oid]).toString('ascii').trim() !== 'blob') continue;
-    yield { rel: '', label: `history:${oid}:blob`, bytes: git(repo, ['cat-file', 'blob', oid]), history: true };
+  for (const { oid, type, bytes } of batchCatFile(repo, objects)) {
+    if (type !== 'blob') continue;
+    yield { rel: '', label: `history:${oid}:blob`, bytes, history: true };
   }
   const tags = git(repo, ['for-each-ref', '--format=%(refname:strip=2)', 'refs/tags']).toString('utf8').split('\n').filter(Boolean);
   for (const tag of tags) yield { rel: tag, label: 'history:tag', bytes: Buffer.alloc(0), history: true, nameOnly: true };
@@ -355,38 +381,58 @@ function scan(root, list, listFile, all, history = false) {
     if (!insideGitRepo(root)) die('--history requires a git work tree');
     try { items = [...items, ...historyItems(root)]; } catch (e) { die(`history enumeration failed: ${e.message}`); }
   }
+  const foldedTerms = list.terms.map(fold).filter(Boolean);
+  const foldedAllow = list.allow.map(fold).filter(Boolean);
   for (const item of items) {
     if (skipPath && path.resolve(root, item.rel) === skipPath) {
       if (/\(index/.test(item.label)) die(`the forbidden list itself is tracked by git (${item.rel}). It must never ship: run \`git rm --cached ${item.rel}\` and add it to .gitignore.`);
       continue;
     }
     files++;
+    let decodedText = null;
+    let splitLines = null;
+    const getText = () => (decodedText === null ? (decodedText = item.bytes.toString('utf8')) : decodedText);
+    const getLines = () => (splitLines === null ? (splitLines = getText().split('\n')) : splitLines);
     if (history) {
       for (const [rule, pattern] of PRIVATE_CLASSES) {
-        if (pattern.test(item.rel)) hits.push({ file: item.history ? item.label : '(path)', line: 0, rule });
-        if (!item.nameOnly) item.bytes.toString('utf8').split('\n').forEach((line, n) => {
-          if (pattern.test(line)) hits.push({ file: item.history ? item.label : item.rel, line: n + 1, rule });
-        });
+        if (item.rel && pattern.test(item.rel)) hits.push({ file: item.history ? item.label : '(path)', line: 0, rule });
+        if (!item.nameOnly && pattern.test(getText())) {
+          getLines().forEach((line, n) => {
+            if (pattern.test(line)) hits.push({ file: item.history ? item.label : item.rel, line: n + 1, rule });
+          });
+        }
       }
     }
     // the PATH first: one scan per item, labelled "(path)", never covered by allow spans of the text
-    if (!scannedPaths.has(item.rel) || item.history) {
+    if (foldedTerms.length && (!scannedPaths.has(item.rel) || item.history)) {
       if (!item.history) scannedPaths.add(item.rel);
-      const lower = fold(item.rel), spans = allowedSpans(lower, list.allow);
-      for (const term of list.terms) {
-        const t = fold(term); let i = lower.indexOf(t);
-        while (i !== -1) { if (!spans.some(([x, y]) => i >= x && i + t.length <= y)) hits.push({ file: item.history ? item.label : `${item.rel} (path)`, line: 0, rule: 'P_LIST' }); i = lower.indexOf(t, i + 1); }
+      if (item.rel) {
+        const lower = fold(item.rel);
+        const matchedPathTerms = foldedTerms.filter(t => lower.includes(t));
+        if (matchedPathTerms.length) {
+          const spans = allowedSpans(lower, foldedAllow);
+          for (const t of matchedPathTerms) {
+            let i = lower.indexOf(t);
+            while (i !== -1) {
+              if (!spans.some(([x, y]) => i >= x && i + t.length <= y)) hits.push({ file: item.history ? item.label : `${item.rel} (path)`, line: 0, rule: 'P_LIST' });
+              i = lower.indexOf(t, i + 1);
+            }
+          }
+        }
       }
     }
+    if (!foldedTerms.length || item.nameOnly) continue;
     if (!item.history && isBinary(item.bytes)) continue;
-    const lines = item.bytes.toString('utf8').split('\n');
-    lines.forEach((line, n) => {
+    const fullLower = fold(getText());
+    const activeTerms = foldedTerms.filter(t => fullLower.includes(t));
+    if (!activeTerms.length) continue;
+    getLines().forEach((line, n) => {
       const lower = fold(line);
-      const spans = allowedSpans(lower, list.allow);
-      for (const term of list.terms) {
-        const t = fold(term);
+      let spans = null;
+      for (const t of activeTerms) {
         let i = lower.indexOf(t);
         while (i !== -1) {
+          spans ||= allowedSpans(lower, foldedAllow);
           const inside = spans.some(([a, b]) => i >= a && i + t.length <= b);
           if (!inside) hits.push({ file: item.label, line: n + 1, rule: 'P_LIST' });
           i = lower.indexOf(t, i + 1);

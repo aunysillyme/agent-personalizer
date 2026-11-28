@@ -9,29 +9,18 @@
 */
 const fs = require('fs');
 const path = require('path');
-const readline = require('readline');
-const { resolveHome, resolveCodexHome, walkRealChain, hasNonEmptyOverride } = require('./home.cjs');
 const { sha256, parseCliArgs } = require('./cli-util.cjs');
-const crypto = require('crypto');
-const { execFileSync } = require('child_process');
-// CLAUDE.md, AGENTS.md and GEMINI.md are written here as a pointer template only; render.cjs (run at the
-// end of main()) splices in the rendered block and records the final bytes it wrote, so their
-// hash is recorded there, once, against the complete file.
-const HOME_NAMES = new Set(['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
 
 const PKG = path.resolve(__dirname, '..');
-const onboarding = require(path.join(PKG, 'render', 'onboarding.cjs'));
-const markers = require(path.join(PKG, 'render', 'render.cjs'));   // markerState, for the preflight; render.cjs runs nothing on require
-const { installPlan, validateInventory, knownVersions, ownership, migrateHome, recordedHash } = require('./install-plan.cjs');
-const AIS = ['claude', 'agents', 'gemini', 'chatgpt', 'prompt'];
-const AI_LABEL = { claude: 'Claude (Claude Code, Claude apps)', agents: 'Codex / Cursor / Hermes / anything that reads AGENTS.md', gemini: 'Gemini', chatgpt: 'ChatGPT custom instructions', prompt: 'a plain system prompt (shareable, no profile)' };
+const PKG_VERSION = require(path.join(PKG, 'package.json')).version;
 
 let committing = false;
-function die(msg) { if (committing) throw new markers.Refusal(msg); console.error(`agent-personalizer: ${msg}`); process.exit(2); }
+let markers = null;
+function die(msg) { if (committing && markers) throw new markers.Refusal(msg); console.error(`agent-personalizer: ${msg}`); process.exit(2); }
 
 const VALUE_OPTS = ['--dir', '--ai', '--level', '--answers'];
 const FLAG_OPTS = ['--global', '--forget', '--all-projects', '--yes', '--defaults', '--quick', '--full', '--compact', '--precommit', '--uninstall', '--dry', '--help', '--version', '-h', '-v'];
-const USAGE = `agent-personalizer ${require(path.join(PKG, 'package.json')).version}
+const USAGE = `agent-personalizer ${PKG_VERSION}
 
   npx agent-personalizer [--dir <folder>] [--ai claude,agents,gemini,chatgpt,prompt] [--level 1|2|3]
                                             [--answers <file.json> | --answers - | --defaults] [--compact]
@@ -68,7 +57,21 @@ const USAGE = `agent-personalizer ${require(path.join(PKG, 'package.json')).vers
 const ARGS = parseCliArgs(process.argv.slice(2), { valueOpts: VALUE_OPTS, flagOpts: FLAG_OPTS, commands: ['learn'], onError: die });
 function arg(name, dflt) { return name in ARGS ? ARGS[name] : dflt; }
 if (ARGS['--help'] || ARGS['-h']) { process.stdout.write(USAGE); process.exit(0); }
-if (ARGS['--version'] || ARGS['-v']) { process.stdout.write(require(path.join(PKG, 'package.json')).version + '\n'); process.exit(0); }
+if (ARGS['--version'] || ARGS['-v']) { process.stdout.write(PKG_VERSION + '\n'); process.exit(0); }
+
+const readline = require('readline');
+const crypto = require('crypto');
+const { execFileSync } = require('child_process');
+const { resolveHome, resolveCodexHome, walkRealChain, hasNonEmptyOverride } = require('./home.cjs');
+// CLAUDE.md, AGENTS.md and GEMINI.md are written here as a pointer template only; render.cjs (run at the
+// end of main()) splices in the rendered block and records the final bytes it wrote, so their
+// hash is recorded there, once, against the complete file.
+const HOME_NAMES = new Set(['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']);
+const onboarding = require(path.join(PKG, 'render', 'onboarding.cjs'));
+markers = require(path.join(PKG, 'render', 'render.cjs'));   // markerState, for the preflight; render.cjs runs nothing on require
+const { installPlan, validateInventory, knownVersions, ownership, migrateHome, recordedHash } = require('./install-plan.cjs');
+const AIS = ['claude', 'agents', 'gemini', 'chatgpt', 'prompt'];
+const AI_LABEL = { claude: 'Claude (Claude Code, Claude apps)', agents: 'Codex / Cursor / Hermes / anything that reads AGENTS.md', gemini: 'Gemini', chatgpt: 'ChatGPT custom instructions', prompt: 'a plain system prompt (shareable, no profile)' };
 
 async function ask(q, dflt, saved = false) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -440,7 +443,7 @@ async function main() {
   const installedHashes = { ...(cfg.installed && typeof cfg.installed === 'object' ? cfg.installed : {}) };
   const createdDirectories = new Set(cfg.createdDirectories || []);
   const toolingVersions = { ...(cfg.toolingVersions || {}) };
-  const toolingVersion = require(path.join(PKG, 'package.json')).version;
+  const toolingVersion = PKG_VERSION;
   const legacy = cfgExists && !!prevAnswers && !Object.hasOwn(cfg, 'installed');
 
   console.log(`\nInstalling level ${level} for ${targets.join(', ')} into ${root}\nOnboarding answers: ${answersSource}\n`);
@@ -631,7 +634,7 @@ async function main() {
         continue;
       }
       if (existing.equals(bytes)) {
-        installedHashes[p.rel] = sha256(bytes);
+        installedHashes[p.rel] = owner.hash;
         if (p.src || p.rel.startsWith('rules/')) toolingVersions[p.rel] = toolingVersion;
         console.log(`kept   ${p.rel} (unchanged)`);
         continue;

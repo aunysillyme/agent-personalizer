@@ -6,6 +6,16 @@ Every entry names the adversarial audit round that produced it where one did. Au
 
 ## [Unreleased]
 
+### Security
+
+- Replace sequential HTML attribute entity decoding in `website/check.mjs` with single-pass entity lookup so `&amp;` sequences are never double-unescaped, add `--offline` to the `publish.yml` tarball smoke install, enforce HTTPS TLS 1.2+ in `notify-dev-site.yml`, and run `website/` security and live-build checks in `harness.yml`.
+- Tighten `P_TOKEN` in `check/gate.cjs` so Base62 `npm_` and `gh[pousr]_` token patterns still flag credentials while snake_case `npm_config_*` environment variables in `scripts/record-demo.sh` do not trigger false positives during `--history` scans.
+
+### Changed
+
+- Speed up `check/gate.cjs` (`git cat-file --batch` history scanning, pre-folded NFC terms and whole-file fast-path filtering), defer heavy module loading after `--help` and `--version` in `bin/agent-personalizer.js`, run `hooks/gemini-cli/session-start.sh` in-process with an explicit missing-`node` check, cache `known-hashes.json` lookups in `bin/install-plan.cjs`, and precompile private terms in `bin/sessions.cjs`.
+- Align `package.json` `description` (151 characters) with `set.json`, point `package.json` `homepage` at `https://agent-personalizer.aunysillyme.dev`, expand npm discovery `keywords`, add `REPO_SETTINGS.md`, add explicit AI search crawler allow directives in `website/build.mjs`, and update `README.md`, `docs/paste-guide.md`, `llms.txt` and `skills/agent-personalizer/SKILL.md` for Gemini (via Antigravity CLI), Claude Code `@AGENTS.md` imports and standalone common-question answers.
+
 ## [0.10.1] - 2026-11-18
 
 ### Fixed

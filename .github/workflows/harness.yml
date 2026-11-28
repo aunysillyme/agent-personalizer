@@ -60,6 +60,12 @@ jobs:
         run: sh test/run.sh
       - name: Check the Part of a set block (offline)
         run: node scripts/check-set.mjs
+      - name: Website security, live build and generated-page checks
+        run: |
+          node website/security.mjs --check
+          node website/build.mjs --live
+          node website/check.mjs --live
+          rm -rf website/dist
       - name: rollback fault injection (cases A-K)
         run: node test/rollback.test.js
 

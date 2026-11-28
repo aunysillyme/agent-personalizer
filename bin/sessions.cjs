@@ -45,12 +45,24 @@ const SECRETS = [
 const secretMatch = text => SECRETS.some(pattern => pattern.test(String(text).replace(CTRL, '')));
 const fold = (text) => String(text).replace(CTRL, '').normalize('NFC').toLowerCase();
 const compact = (text) => fold(text).replace(/\s+/g, '');
-function privateMatch(text, terms) {
-  const lower = fold(text);
-  const collapsed = compact(text);
-  return terms.some(raw => {
+function compilePrivateTerms(privateTerms) {
+  if (!Array.isArray(privateTerms) || !privateTerms.length) return [];
+  const out = [];
+  for (const raw of privateTerms) {
+    if (typeof raw !== 'string') continue;
     const term = fold(raw).trim();
     const tight = compact(raw);
+    if (term || tight) out.push({ term, tight });
+  }
+  return out;
+}
+
+function privateMatch(text, terms) {
+  if (!terms.length) return false;
+  const lower = fold(text);
+  const collapsed = lower.replace(/\s+/g, '');
+  return terms.some(entry => {
+    const { term, tight } = typeof entry === 'string' ? { term: fold(entry).trim(), tight: compact(entry) } : entry;
     return (term && lower.includes(term)) || (tight && collapsed.includes(tight));
   });
 }
@@ -641,7 +653,7 @@ async function readSessions({ home, codexHome, projectDir = process.cwd(), allPr
     home: resolvedHome, codexHome: resolvedCodexHome, projectDir, allProjects,
     geminiProjectHash: crypto.createHash('sha256').update(projectDir).digest('hex'),
     candidates: [], memoryFiles: [], filesRead: [], filesChecked: 0, skipped: {},
-    privateTerms: Array.isArray(privateTerms) ? privateTerms.filter(term => typeof term === 'string' && fold(term).trim()).map(fold) : []
+    privateTerms: compilePrivateTerms(privateTerms)
   };
   await discover(state.home, selectedSources, state);
   state.candidates.sort((a, b) => b.mtimeMs - a.mtimeMs || a.file.localeCompare(b.file));
