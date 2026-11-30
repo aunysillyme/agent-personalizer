@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/agent-personalizer.svg)](https://www.npmjs.com/package/agent-personalizer) [![harness](https://github.com/aunysillyme/agent-personalizer/actions/workflows/harness.yml/badge.svg)](https://github.com/aunysillyme/agent-personalizer/actions/workflows/harness.yml) [![release](https://img.shields.io/github/v/tag/aunysillyme/agent-personalizer?label=release)](https://github.com/aunysillyme/agent-personalizer/blob/main/CHANGELOG.md) [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/aunysillyme/agent-personalizer/badge)](https://scorecard.dev/viewer/?uri=github.com/aunysillyme/agent-personalizer)
 
-**Every AI you use gets the same profile and the rules it can carry:** Claude Code, Codex, Cursor, Gemini CLI, Hermes Agent and ChatGPT, rendered from one source and kept in sync.
+**AI custom instructions kept in sync across every AI you use:** Claude Code, Codex, Cursor, Gemini CLI, Gemini (via Antigravity CLI), Hermes Agent and ChatGPT, rendered from one source.
 
 **The problem:** Custom instructions live in each app separately, drift apart and fade over a long chat.
 
@@ -26,7 +26,7 @@ npx agent-personalizer
 | `AGENT_ONBOARDING.md` | Your AI's reading order, writing policy, off-limits topics and approval steps. |
 | `CLAUDE.md` | Your profile and selected rules in Claude Code's project instruction file. |
 | `AGENTS.md` | Your profile and selected rules in the project file used by Codex, Cursor and Hermes Agent. |
-| `GEMINI.md` | Your profile and selected rules in Gemini CLI and Google Antigravity's instruction file. |
+| `GEMINI.md` | Your profile and selected rules in the instruction file read by Gemini CLI and Gemini (via Antigravity CLI). |
 | ChatGPT paste files | `chatgpt-box1.txt` for your profile and `chatgpt-box2.txt` for response instructions, plus a preview with counts. |
 | `system-prompt.md` | Shareable universal rules for another chat app, bot or API. |
 | Notes folder, level 2 | A folder index, weekly session template, decisions log and inbox for local or fallback notes tools. |
@@ -60,6 +60,7 @@ File generation, re-runs and uninstall run in CI on Linux, macOS and Windows; yo
 | [lean-computer-use](https://github.com/aunysillyme/lean-computer-use) | Background Mac computer control for AI agents: desk tools, a fresh runner subagent, retry guards and a transcript token meter, installed with one command |
 | [decompose](https://github.com/aunysillyme-dev/aunx-decompose) | Task planner and wave checker for AI coding agents: splits prompts into checkable units and parallel waves, rejecting cycles and overlapping writes |
 | [aunx-skills](https://github.com/aunysillyme-dev/aunx-skills) | Ten standalone agent skills for Claude Code, Codex, Cursor and Gemini CLI: full output keeper, number guard, docs fetch ladder, rename sweep and more |
+| [stack](https://github.com/aunysillyme-dev/stack) | AI tools list for everything you build with AI: curated stacks of tools, models and workflows as open JSON. Video and design live, more coming. |
 <!-- set:end -->
 
 ## Choose your setup
@@ -161,27 +162,27 @@ npx agent-personalizer --dir . --answers my-answers.json
 
 ### How do I share custom instructions across Claude Code, Codex, Cursor, Gemini CLI, Hermes Agent and ChatGPT?
 
-Run `npx agent-personalizer` and select the AIs you use. One profile and rule source produce the instructions each target can carry; ChatGPT gets its profile and selected session rules as paste files.
+Run `npx agent-personalizer` to generate native instruction files for every selected AI from one `USER.md` profile, `LEARNED.md` log and rule source. Coding agents load their generated files automatically, while ChatGPT gets plain-text exports (`chatgpt-box1.txt` and `chatgpt-box2.txt`) ready to paste.
 
-### Which instruction files does each AI use?
+### What is the difference between CLAUDE.md, AGENTS.md, GEMINI.md and SOUL.md?
 
-Choose targets with `npx agent-personalizer --dir . --ai claude,agents,gemini,chatgpt --level 1 --yes --defaults`. It creates `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and the ChatGPT exports shown in [What it sets up](#what-it-sets-up); the [paste guide](docs/paste-guide.md) explains loading and activation.
+`agent-personalizer` writes each AI's native instruction file from the same source: `CLAUDE.md` for Claude Code, `AGENTS.md` for Codex, Cursor and project-level Hermes Agent, `GEMINI.md` for Gemini CLI and Gemini (via Antigravity CLI), and `~/.hermes/SOUL.md` for global Hermes Agent installs. See [What it sets up](#what-it-sets-up) and the [paste guide](docs/paste-guide.md) for loading details.
 
-### How do I update my AI profile or change an answer?
+### How do I set one global AI profile across all of my repositories?
 
-For answers, run `npx agent-personalizer --dir . --answers my-answers.json`. At level 3, edit `USER.md`, `LEARNED.md` or `rules/`, then run `node render/render.cjs --dir .`; re-paste changed chat exports.
+Run `npx agent-personalizer --global --ai claude,agents,gemini,hermes --yes` to store one shared profile in `~/.agent-personalizer/` and sync marked blocks into `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` (or `$CODEX_HOME/AGENTS.md`), `~/.gemini/GEMINI.md` and `~/.hermes/SOUL.md` while preserving existing text outside the markers.
 
-### How do I check generated instructions for drift?
+### How do I update my AI profile or change an onboarding answer?
 
-At level 3, run `node render/render.cjs --dir . --check`. Exit 0 means the generated blocks and paste files match their sources; exit 1 identifies drift and exit 2 names invalid input.
+Run `npx agent-personalizer --dir . --answers my-answers.json` to apply new onboarding preferences, or edit `USER.md`, `LEARNED.md` and `rules/` directly in a level-3 `agent-personalizer` install and run `node render/render.cjs --dir .` before re-pasting changed chat exports.
 
-### How do I upgrade installed tools safely?
+### How do I check generated AI instruction files for drift in CI?
 
-Re-run `npx agent-personalizer --dir . --ai claude,agents --level 3 --yes --defaults` with the newer package. Untouched tools refresh, edited copies stay and the log gives the replacement step.
+Run `node render/render.cjs --dir . --check` in a level-3 `agent-personalizer` setup to verify every generated block and ChatGPT paste file against `USER.md`, `LEARNED.md` and `rules/`. Exit 0 confirms the files match their sources, exit 1 names drifted files and exit 2 refuses invalid input.
 
-### How do I uninstall agent-personalizer and keep my notes?
+### How do I uninstall agent-personalizer without losing my notes or edits?
 
-Preview with `npx agent-personalizer --uninstall --dir . --dry`, then run `npx agent-personalizer --uninstall --dir .`. Edited files, user-written notes and a `LEARNED.md` with entries stay; unchanged recorded digest files are removed and untouched files return byte for byte.
+Preview removal with `npx agent-personalizer --uninstall --dir . --dry`, then run `npx agent-personalizer --uninstall --dir .`. `agent-personalizer` compares recorded SHA-256 hashes, removes unchanged generated files and digests, restores untouched host files byte for byte, and keeps edited files, user-written notes and any `LEARNED.md` with entries.
 
 ## Uninstall
 

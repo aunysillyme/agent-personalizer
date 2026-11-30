@@ -25,13 +25,14 @@ try {
     openai: 's' + 'k-' + body,
     openaiProj: 's' + 'k-proj-' + body,
     github: 'gh' + 'p_' + body,
+    githubPat: 'github_' + 'pat_' + 'A'.repeat(22) + '_' + 'b'.repeat(30),
     npm: 'np' + 'm_' + body,
     aws: 'AK' + 'IA' + 'A'.repeat(16),
     slack: 'xo' + 'xb-' + body,
     google: 'AI' + 'za' + 'x'.repeat(30)
   };
   const word = 'ask-when-it-changes-the-build';
-  let r = scan('Decision: ' + word + ' and also task-' + body + ' and disk_' + 'npm_' + body);
+  let r = scan('Decision: ' + word + ' and also task-' + body + ' and disk_' + 'npm_' + body + ' and export npm_config_update_notifier=false');
   assert.equal(r.status, 0, 'ordinary words must not be flagged: ' + r.stdout + r.stderr);
   for (const [name, tok] of Object.entries(shapes)) {
     for (const [where, text] of [['alone', tok], ['after a space', 'key ' + tok], ['after a quote', 'key="' + tok + '"']]) {

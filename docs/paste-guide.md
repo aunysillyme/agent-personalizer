@@ -7,7 +7,7 @@ The renderer writes one file per AI. This page says where each AI reads it, and 
 | `CLAUDE.md` | Claude Code | Automatically, from the project, or `~/.claude/CLAUDE.md` for every project with `--global`. Nothing to paste. |
 | `AGENT_ONBOARDING.md` | any AI | Named as the second thing to read in `CLAUDE.md`, `AGENTS.md` and `GEMINI.md`. Paste or upload it where the AI does not read your local folder directly (below). |
 | `AGENTS.md` | Codex CLI, Cursor, Hermes Agent, and other agents that adopted the AGENTS.md convention | Automatically, from the repository root; `--global` writes `~/.codex/AGENTS.md` (or `$CODEX_HOME/AGENTS.md` when `CODEX_HOME` is set) for all projects. Nothing to paste. |
-| `GEMINI.md` | Gemini CLI and Google Antigravity | Automatically, from the folder; `--global` writes `~/.gemini/GEMINI.md` for all projects (also read by Google Antigravity alongside `~/.gemini/config/GEMINI.md`). Nothing to paste. |
+| `GEMINI.md` | Gemini CLI and Gemini (via Antigravity CLI) | Automatically, from the folder; `--global` writes `~/.gemini/GEMINI.md` for all projects (also read by Google Antigravity alongside `~/.gemini/config/GEMINI.md`). Nothing to paste. |
 | `SOUL.md` | Hermes Agent | `--global --ai hermes` appends a marked block to `~/.hermes/SOUL.md`. In a project, use `--ai agents` for `AGENTS.md`. A different `HERMES_HOME` changes where Hermes reads the global file. |
 | `chatgpt-box1.txt`, `chatgpt-box2.txt` and `chatgpt-custom-instructions.md` | ChatGPT | Profile and response text to paste, with a preview and counts. |
 | `system-prompt.md` | anything with a system-prompt field, shared bots, API calls | Paste as the system prompt. Universal rules only, no profile, safe to share. |
@@ -21,6 +21,7 @@ Use `npx agent-personalizer --global --ai claude,agents,gemini,hermes --yes` for
 1. Run the installer in the project folder. `CLAUDE.md` and `AGENT_ONBOARDING.md` land there and Claude Code reads `CLAUDE.md` on every session.
 2. For rules that must win at the moment of decision, register the session-start hook: see [`hooks/README.md`](../hooks/README.md). It prints the inject-marked rules and your onboarding block into context before your first message.
 3. For your output style specifically, Claude Code has a custom output-style slot that lives in the system prompt every turn (`/output-style`). Put the "How to talk" and "Output shape" lines from `AGENT_ONBOARDING.md` there; a style in the system prompt is re-sent every turn, so it does not fade the way a file read once does. Tier 1 in [tiers.md](tiers.md).
+4. In contributor repositories that standardize on a single shared `AGENTS.md` instead of separate rendered blocks, a minimal `CLAUDE.md` containing `@AGENTS.md` imports `AGENTS.md` directly into Claude Code.
 
 ## claude.ai (web and desktop apps), Claude Projects
 
@@ -56,11 +57,11 @@ Verified against [OpenAI's Codex AGENTS.md documentation](https://developers.ope
 
 Reads `AGENTS.md` at the project root. Older setups use `.cursor/rules/`; if yours does, point one rule file at `AGENTS.md` rather than copying its text, so there is one owner.
 
-## Gemini CLI and Google Antigravity
+## Gemini CLI and Gemini (via Antigravity CLI)
 
-Gemini CLI reads `GEMINI.md` from the folder (and parent folders), plus `~/.gemini/GEMINI.md` when installed with `--global --ai gemini`. Project installs also add `.gemini/commands/personalize.toml` for `/personalize`, and level-3 installs provide `hooks/gemini-cli/session-start.sh` for `.gemini/settings.json` (see [`hooks/README.md`](../hooks/README.md)).
+Gemini CLI reads `GEMINI.md` from the folder (and parent folders), plus `~/.gemini/GEMINI.md` when installed with `--global --ai gemini`. Project installs also add `.gemini/commands/personalize.toml` for `/personalize`, and level-3 installs provide `hooks/gemini-cli/session-start.sh` for `.gemini/settings.json` (see [`hooks/README.md`](../hooks/README.md)). Standalone Gemini CLI consumer `Login with Google` for Google AI Pro and Ultra accounts was deprecated in June 2026 in favor of Gemini API keys or Gemini (via Antigravity CLI); both runners read the same `GEMINI.md` output.
 
-Google Antigravity also reads project `GEMINI.md` files (from the workspace root up to the current folder) and `~/.gemini/GEMINI.md` for compatibility; its primary global instruction file is `~/.gemini/config/GEMINI.md`, which enforces a 24,000-byte per-file limit after includes. Use `--compact` if a custom rule set approaches the 20,000-character warning budget.
+Google Antigravity (including Gemini (via Antigravity CLI)) discovers directory `GEMINI.md` and `AGENTS.md` files from the current directory up to the repository root with deduplication, and reads `~/.gemini/GEMINI.md` alongside its managed global target `~/.gemini/config/GEMINI.md` (which enforces a 24,000-byte per-file limit after includes, plus modular `~/.gemini/config/rules/*.md` files with YAML frontmatter). Use `--compact` if a custom rule set approaches the 20,000-character warning budget.
 
 ## Anything else
 

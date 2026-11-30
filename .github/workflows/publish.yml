@@ -68,7 +68,7 @@ jobs:
           trap 'rm -rf "$trial"' EXIT
           cd "$trial"
           npm init -y > /dev/null
-          npm install --ignore-scripts --no-audit --no-fund "$tarball"
+          npm install --ignore-scripts --no-audit --no-fund "$tarball" --offline
           "$trial/node_modules/.bin/agent-personalizer" --help
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

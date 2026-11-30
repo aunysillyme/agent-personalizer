@@ -22,16 +22,20 @@ function validateInventory(cfg) {
   if ('createdDirectories' in cfg && (!Array.isArray(cfg.createdDirectories) || cfg.createdDirectories.some(rel => !validPath(rel)) || new Set(cfg.createdDirectories).size !== cfg.createdDirectories.length)) throw new Error('"createdDirectories" must be a unique list of relative paths');
   if ('toolingVersions' in cfg && (!cfg.toolingVersions || typeof cfg.toolingVersions !== 'object' || Array.isArray(cfg.toolingVersions))) throw new Error('"toolingVersions" must be an object');
 }
-function knownVersions(rel, bytes) {
-  const hashes = require('./known-hashes.json').files[rel] || {};
-  const hash = sha256(bytes);
+let cachedKnownFiles = null;
+function knownVersions(rel, bytes, precomputedHash) {
+  cachedKnownFiles ||= require('./known-hashes.json').files;
+  const hashes = cachedKnownFiles[rel] || {};
+  const hash = precomputedHash || sha256(bytes);
   return Object.entries(hashes).filter(([, variants]) => Object.values(variants).includes(hash)).map(([version]) => version.slice(1));
 }
 function ownership(cfg, rel, bytes, { legacy = false, expected } = {}) {
   const recorded = recordedHash(cfg, rel);
-  const versions = knownVersions(rel, bytes);
-  const version = (cfg.toolingVersions || {})[rel] || cfg.toolingVersion || versions.at(-1);
-  return { unedited: recorded !== undefined ? sha256(bytes) === recorded : legacy && (versions.length > 0 || (expected && bytes.equals(expected))), version };
+  const hash = sha256(bytes);
+  const savedVersion = (cfg.toolingVersions || {})[rel] || cfg.toolingVersion;
+  const versions = (recorded === undefined ? legacy : !savedVersion) ? knownVersions(rel, bytes, hash) : [];
+  const version = savedVersion || versions.at(-1);
+  return { unedited: recorded !== undefined ? hash === recorded : legacy && (versions.length > 0 || (expected && bytes.equals(expected))), version, hash };
 }
 
 // Match one semantic pointer slot at a time, then compare the whole original line.

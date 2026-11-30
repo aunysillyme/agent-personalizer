@@ -421,7 +421,11 @@ export function buildSite({ root = fileURLToPath(new URL('..', import.meta.url))
   mkdirSync(join(output, 'assets'), { recursive: true });
   for (const asset of assets) copyFileSync(join(root, 'website/assets', asset), join(output, 'assets', asset));
   copyFileSync(join(root, 'website/assets/favicon.ico'), join(output, 'favicon.ico'));
-  write('robots.txt', live ? `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
+  const liveRobots = ['*', 'OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'ClaudeBot', 'PerplexityBot', 'Googlebot', 'Bingbot']
+    .map(bot => `User-agent: ${bot}\nAllow: /`)
+    .concat([`Sitemap: ${origin}/sitemap.xml`])
+    .join('\n\n') + '\n';
+  write('robots.txt', live ? liveRobots : 'User-agent: *\nDisallow: /\n');
   if (live) {
     write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map(page => `  <url><loc>${origin}${page.route}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}\n</urlset>\n`);
     const twins = documents.map(({ page, html }) => ({ page, markdown: markdownTwin(html, page) }));
