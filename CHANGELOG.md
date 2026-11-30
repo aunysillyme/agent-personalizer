@@ -6,13 +6,17 @@ Every entry names the adversarial audit round that produced it where one did. Au
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-11-29
+
 ### Security
 
+- Bump `ossf/scorecard-action` to 2.6.0 (#56) and `github/codeql-action/upload-sarif` to 4.39.5 (#57) in `.github/workflows/scorecard.yml`.
 - Replace sequential HTML attribute entity decoding in `website/check.mjs` with single-pass entity lookup so `&amp;` sequences are never double-unescaped, add `--offline` to the `publish.yml` tarball smoke install, enforce HTTPS TLS 1.2+ in `notify-dev-site.yml`, and run `website/` security and live-build checks in `harness.yml`.
 - Tighten `P_TOKEN` in `check/gate.cjs` so Base62 `npm_` and `gh[pousr]_` token patterns still flag credentials while snake_case `npm_config_*` environment variables in `scripts/record-demo.sh` do not trigger false positives during `--history` scans.
 
 ### Changed
 
+- Rename the Obsidian vault MCP companion from `obsidian-tc` to `reliquary-tc` across docs and companion guidance (#55), and add `.github/workflows/notify-dev-site.yml` to refresh product-site metadata on release.
 - Speed up `check/gate.cjs` (`git cat-file --batch` history scanning, pre-folded NFC terms and whole-file fast-path filtering), defer heavy module loading after `--help` and `--version` in `bin/agent-personalizer.js`, run `hooks/gemini-cli/session-start.sh` in-process with an explicit missing-`node` check, cache `known-hashes.json` lookups in `bin/install-plan.cjs`, and precompile private terms in `bin/sessions.cjs`.
 - Align `package.json` `description` (151 characters) with `set.json`, point `package.json` `homepage` at `https://agent-personalizer.aunysillyme.dev`, expand npm discovery `keywords`, add `REPO_SETTINGS.md`, add explicit AI search crawler allow directives in `website/build.mjs`, and update `README.md`, `docs/paste-guide.md`, `llms.txt` and `skills/agent-personalizer/SKILL.md` for Gemini (via Antigravity CLI), Claude Code `@AGENTS.md` imports and standalone common-question answers.
 
@@ -412,7 +416,8 @@ Thirteen issues (#3 to #15) filed against `5972b32` by an independent installati
 - Installer: safe destination resolution, strict options, duplicate `--ai` refused, `--dir` created one level at a time.
 - Harness: exact exit codes, adversarial fixtures, fault injection for the rollback path.
 
-[Unreleased]: https://github.com/aunysillyme/agent-personalizer/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/aunysillyme/agent-personalizer/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/aunysillyme/agent-personalizer/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/aunysillyme/agent-personalizer/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/aunysillyme/agent-personalizer/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/aunysillyme/agent-personalizer/compare/v0.9.0...v0.9.1
