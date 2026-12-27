@@ -24,7 +24,7 @@
     {
       "name": "lean-browser-use",
       "url": "https://github.com/aunysillyme/lean-browser-use",
-      "line": "Cut Claude Code browser use cost 3% to 25% (about 14% in 2 runs): fresh runner subagent, bulk reads, 3 guards and a token meter. One npx command."
+      "line": "Cut Claude Code browser use cost 24% to 49% with OpenAI and Gemini keys: checked page answers, safe clicks, fresh runner and token meter. One npx command."
     },
     {
       "name": "lean-computer-use",
@@ -45,6 +45,11 @@
       "name": "stack",
       "url": "https://github.com/aunysillyme-dev/stack",
       "line": "AI tools list for everything you build with AI: curated stacks of tools, models and workflows as open JSON. Video and design live, more coming."
+    },
+    {
+      "name": "shared-agent-memory",
+      "url": "https://github.com/aunysillyme-dev/shared-agent-memory",
+      "line": "Shared memory for AI coding agents: installs a collector, a local SQLite vector store and one MCP search tool so Claude Code, Codex and Gemini CLI share memory"
     }
   ]
 }
